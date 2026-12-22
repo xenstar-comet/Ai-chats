@@ -1,4 +1,4 @@
-AI HOUSE : The Roommates Update 🏠
+AI HOUSE : The Roommates Update 
 
 Install
 
