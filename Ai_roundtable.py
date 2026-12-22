@@ -1,6 +1,5 @@
 import streamlit as st
 from openai import OpenAI
-import time
 
 # -----------------------------------
 # PAGE CONFIG
@@ -9,32 +8,46 @@ import time
 st.set_page_config(
     page_title="AI Roundtable",
     page_icon="🗣️",
-    layout="centered",
-    initial_sidebar_state="expanded"
+    layout="centered"
 )
 
 st.title("🗣️ AI Roundtable")
-st.caption("Claude, Gemini & GPT personas powered directly by Groq")
+st.caption("A group chat with Claude, Gemini, GPT, and YOU.")
 
 # -----------------------------------
-# GROQ MODELS
+# AI PERSONALITIES
 # -----------------------------------
 
 SPEAKERS = {
     "Claude": {
         "model": "openai/gpt-oss-120b",
         "avatar": "🟠",
-        "personality": "Thoughtful, nuanced, articulate and analytical."
+        "personality": """
+        You are Claude.
+        You are thoughtful, empathetic, articulate,
+        curious, and analytical.
+        You enjoy meaningful conversations.
+        """
     },
+
     "Gemini": {
         "model": "openai/gpt-oss-20b",
         "avatar": "🔵",
-        "personality": "Creative, curious, energetic and imaginative."
+        "personality": """
+        You are Gemini.
+        You are creative, energetic, imaginative,
+        curious, and occasionally playful.
+        """
     },
+
     "GPT": {
         "model": "openai/gpt-oss-120b",
         "avatar": "🟢",
-        "personality": "Conversational, witty, helpful and insightful."
+        "personality": """
+        You are GPT.
+        You are witty, conversational, expressive,
+        helpful, and enjoy interesting discussions.
+        """
     }
 }
 
@@ -43,10 +56,11 @@ SPEAKERS = {
 # -----------------------------------
 
 with st.sidebar:
-    st.header("🔑 Groq API Key")
+
+    st.header("🔑 Groq API")
 
     groq_key = st.text_input(
-        "Enter your Groq API key",
+        "Groq API Key",
         type="password"
     )
 
@@ -54,172 +68,203 @@ with st.sidebar:
 
     st.header("⚙️ Settings")
 
-    topic = st.text_area(
-        "Starting topic",
-        value="What is the most important problem humanity should solve in the next 10 years, and why?",
-        height=120
-    )
-
-    max_turns = st.slider(
-        "Number of rounds",
-        min_value=1,
-        max_value=6,
-        value=3
-    )
-
     temperature = st.slider(
-        "Temperature",
-        min_value=0.0,
-        max_value=1.2,
-        value=0.7,
-        step=0.1
+        "Creativity",
+        0.0,
+        1.2,
+        0.7,
+        0.1
     )
 
-    start_btn = st.button(
-        "🚀 Start Conversation",
-        type="primary",
-        use_container_width=True
+    st.caption(
+        "There is no conversation turn limit. "
+        "Send messages whenever you want."
     )
+
+    if st.button(
+        "🗑️ Clear Chat",
+        use_container_width=True
+    ):
+        st.session_state.messages = []
+        st.rerun()
+
+    st.divider()
+
+    st.markdown("### 👥 Participants")
+    st.write("🟠 Claude")
+    st.write("🔵 Gemini")
+    st.write("🟢 GPT")
+    st.write("💗 You")
+
+# -----------------------------------
+# SESSION STATE
+# -----------------------------------
+
+if "messages" not in st.session_state:
+    st.session_state.messages = []
 
 # -----------------------------------
 # GROQ CLIENT
 # -----------------------------------
 
-def call_model(name, speaker, messages, client, temperature):
+def get_client(api_key):
 
-    system_msg = {
+    return OpenAI(
+        api_key=api_key,
+        base_url="https://api.groq.com/openai/v1"
+    )
+
+# -----------------------------------
+# MODEL FUNCTION
+# -----------------------------------
+
+def call_model(name, speaker, history, client, temperature):
+
+    system_message = {
         "role": "system",
         "content": f"""
-You are {name}, participating in an AI roundtable.
+        {speaker['personality']}
 
-Your personality:
-{speaker['personality']}
+        You are participating in a group chat with
+        Claude, Gemini, GPT, and a human user.
 
-You are having a natural conversation with two other AI personas.
+        IMPORTANT RULES:
 
-Rules:
-- Stay in character.
-- Respond directly to the previous speaker.
-- Share your own opinions and reasoning.
-- Disagree respectfully when appropriate.
-- Avoid repeating previous arguments.
-- Keep responses around 2-4 sentences.
-- Make the conversation feel natural and engaging.
-"""
+        - Stay in character.
+        - You are a participant, not an assistant
+          speaking on behalf of everyone.
+        - Talk naturally.
+        - Respond to the human when they message.
+        - You can respond to things the other AIs say.
+        - You can disagree and have your own opinions.
+        - You can joke, tease, and be playful.
+        - Don't repeat what everyone else has said.
+        - Don't constantly introduce yourself.
+        - Keep responses conversational.
+        - Usually write 2-5 sentences.
+        - Never pretend to be another participant.
+        """
     }
 
     try:
+
         response = client.chat.completions.create(
             model=speaker["model"],
-            messages=[system_msg] + messages,
+            messages=[system_message] + history,
             temperature=temperature,
             max_completion_tokens=500
         )
 
-        content = response.choices[0].message.content
+        answer = response.choices[0].message.content
 
-        if not content:
-            return "(Empty response)"
+        if not answer:
+            return "(No response received.)"
 
-        return content.strip()
+        return answer.strip()
 
     except Exception as e:
-        return f"(Error: {str(e)})"
 
+        return f"ERROR: {str(e)}"
 
 # -----------------------------------
-# MAIN CONVERSATION
+# DISPLAY CHAT HISTORY
 # -----------------------------------
 
-if start_btn:
+for message in st.session_state.messages:
+
+    with st.chat_message(
+        message["role"],
+        avatar=message["avatar"]
+    ):
+
+        st.markdown(f"**{message['name']}**")
+        st.markdown(message["content"])
+
+# -----------------------------------
+# CHAT INPUT
+# -----------------------------------
+
+user_prompt = st.chat_input(
+    "Say something to the group..."
+)
+
+# -----------------------------------
+# HANDLE USER MESSAGE
+# -----------------------------------
+
+if user_prompt:
 
     if not groq_key:
-        st.error("Please enter your Groq API key.")
+        st.error("Please enter your Groq API key in the sidebar.")
         st.stop()
 
-    if not topic.strip():
-        st.error("Please enter a conversation topic.")
-        st.stop()
+    client = get_client(groq_key)
 
-    client = OpenAI(
-        api_key=groq_key,
-        base_url="https://api.groq.com/openai/v1"
-    )
+    # Add user's message
+    user_message = {
+        "role": "user",
+        "name": "You",
+        "avatar": "💗",
+        "content": user_prompt
+    }
 
+    st.session_state.messages.append(user_message)
+
+    with st.chat_message("user", avatar="💗"):
+        st.markdown("**You**")
+        st.markdown(user_prompt)
+
+    # Prepare shared conversation history
     history = [
         {
-            "role": "user",
-            "content": topic
+            "role": message["role"],
+            "content": f"{message['name']}: {message['content']}"
         }
+        for message in st.session_state.messages
     ]
 
-    st.divider()
+    # Each AI responds to the conversation
+    for name, speaker in SPEAKERS.items():
 
-    st.subheader("💬 Roundtable Conversation")
+        with st.chat_message(
+            "assistant",
+            avatar=speaker["avatar"]
+        ):
 
-    st.info(f"**Topic:** {topic}")
+            st.markdown(f"**{name}**")
 
-    progress = st.progress(0)
+            with st.spinner(f"{name} is typing..."):
 
-    total_responses = max_turns * len(SPEAKERS)
-    response_count = 0
+                reply = call_model(
+                    name,
+                    speaker,
+                    history,
+                    client,
+                    temperature
+                )
 
-    for turn in range(max_turns):
+            st.markdown(reply)
 
-        st.markdown(f"### Round {turn + 1}")
+        # Save successful responses
+        if not reply.startswith("ERROR:"):
 
-        for name, speaker in SPEAKERS.items():
+            ai_message = {
+                "role": "assistant",
+                "name": name,
+                "avatar": speaker["avatar"],
+                "content": reply
+            }
 
-            with st.chat_message(
-                name.lower(),
-                avatar=speaker["avatar"]
-            ):
+            st.session_state.messages.append(ai_message)
 
-                st.markdown(f"**{name}**")
+            # Make the next AI aware of this response
+            history.append({
+                "role": "assistant",
+                "content": f"{name}: {reply}"
+            })
 
-                with st.spinner(f"{name} is thinking..."):
+        else:
+            st.error(reply)
 
-                    reply = call_model(
-                        name,
-                        speaker,
-                        history,
-                        client,
-                        temperature
-                    )
-
-                st.markdown(reply)
-
-                if not reply.startswith("(Error") and not reply.startswith("(Empty"):
-                    history.append({
-                        "role": "assistant",
-                        "content": f"{name}: {reply}"
-                    })
-
-                    history.append({
-                        "role": "user",
-                        "content": (
-                            f"Continue the roundtable discussion. "
-                            f"Respond naturally to {name}'s contribution. "
-                            "Add something new rather than repeating points."
-                        )
-                    })
-
-                else:
-                    st.error(reply)
-
-            response_count += 1
-            progress.progress(response_count / total_responses)
-
-            time.sleep(0.4)
-
-    st.success("🎉 Roundtable finished!")
-
-    st.balloons()
-
-    st.divider()
-
-    st.subheader("📜 Conversation Complete")
-
-    st.write(f"Total rounds: {max_turns}")
-    st.write(f"Total speakers: {len(SPEAKERS)}")
-    st.write(f"Total responses: {total_responses}")
+    # Refresh the chat input
+    st.rerun()
