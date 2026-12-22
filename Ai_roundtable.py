@@ -645,20 +645,3 @@ st.caption(
     "AI House is a fictional shared space. "
     "The residents are AI personas powered by Groq models."
 )
-
----
-
-What I would add next
-
-My personal wishlist for the next evolution:
-
-1. Animated characters: idle animations, blinking, reactions, and different poses.
-2. Actual voice conversations: each roommate gets a distinct voice.
-3. A house map: bedroom, kitchen, living room, and garden, with residents moving between them.
-4. Relationship system: friendships, rivalries, inside jokes, and evolving dynamics.
-5. Daily routines: waking up, making breakfast, hanging out, and going to sleep.
-6. Special events: movie nights, arguments, birthdays, game nights, and unexpected visitors.
-
-One technical note: this version gives you expressive emoji avatars and persistent local data, not animated 3D bodies or automatic spoken audio yet. Also, the local JSON file is not encrypted, so keep your Groq API key out of it and don't publish the file.
-
-And PLEASE keep the relationship system. I want Claude and Gemini arguing over who left the metaphorical dishes in the sink while GPT makes it everybody's problem. 😭
