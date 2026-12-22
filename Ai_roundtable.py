@@ -12,7 +12,6 @@ st.set_page_config(
 st.title("🗣️ AI Roundtable (OpenRouter)")
 st.caption("Three free AIs talking to each other")
 
-# Sidebar
 with st.sidebar:
     st.header("OpenRouter API Key")
     openrouter_key = st.text_input("OpenRouter API Key", type="password")
@@ -29,19 +28,16 @@ with st.sidebar:
 
     start_btn = st.button("Start Conversation", type="primary", use_container_width=True)
 
-# Currently free models on OpenRouter (Dec 2026)
+# Currently free models
 MODELS = {
     "Nemotron": {
         "model": "nvidia/nemotron-3.5-lightning:free",
-        "color": "#76B900"
     },
     "GLM": {
         "model": "z-ai/glm-5.3:free",
-        "color": "#6366F1"
     },
     "Gemma": {
         "model": "google/gemma-4-31b-it:free",
-        "color": "#EA4335"
     }
 }
 
@@ -60,13 +56,22 @@ def call_model(name: str, messages: list, api_key: str) -> str:
         )
     }
 
-    response = client.chat.completions.create(
-        model=MODELS[name]["model"],
-        messages=[system_msg] + messages,
-        temperature=temperature,
-        max_tokens=400,
-    )
-    return response.choices[0].message.content.strip()
+    try:
+        response = client.chat.completions.create(
+            model=MODELS[name]["model"],
+            messages=[system_msg] + messages,
+            temperature=temperature,
+            max_tokens=400,
+        )
+        
+        # Safely get the content
+        content = response.choices[0].message.content
+        if content is None:
+            return "(The model returned an empty response. Trying again or skip.)"
+        return content.strip()
+        
+    except Exception as e:
+        return f"(Error from {name}: {str(e)})"
 
 # Main logic
 if start_btn:
@@ -84,17 +89,16 @@ if start_btn:
         for speaker in order:
             with st.chat_message(speaker, avatar="🤖"):
                 with st.spinner(f"{speaker} is thinking..."):
-                    try:
-                        reply = call_model(speaker, history, openrouter_key)
-                    except Exception as e:
-                        st.error(f"{speaker} error: {e}")
-                        st.stop()
+                    reply = call_model(speaker, history, openrouter_key)
 
                 st.markdown(reply)
-                history.append({"role": "assistant", "content": f"{speaker}: {reply}"})
-                history.append({"role": "user", "content": f"Continue the conversation. {speaker} just said: {reply}"})
+                
+                # Only add to history if it's a real reply
+                if not reply.startswith("(Error") and not reply.startswith("(The model"):
+                    history.append({"role": "assistant", "content": f"{speaker}: {reply}"})
+                    history.append({"role": "user", "content": f"Continue the conversation. {speaker} just said: {reply}"})
 
-            time.sleep(0.5)
+            time.sleep(0.8)
 
     st.success("Roundtable finished!")
     st.balloons()
