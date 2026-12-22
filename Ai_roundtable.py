@@ -1,6 +1,7 @@
 import streamlit as st
 from openai import OpenAI
 import anthropic
+import google.generativeai as genai
 import time
 
 st.set_page_config(
@@ -10,15 +11,15 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-st.title("🗣️ Grok × GPT × Claude Roundtable")
+st.title("🗣️ GPT × Claude × Gemini Roundtable")
 st.caption("Watch three AIs talk to each other")
 
 # Sidebar – API keys & settings
 with st.sidebar:
     st.header("API Keys")
-    xai_key = st.text_input("xAI (Grok) API Key", type="password")
     openai_key = st.text_input("OpenAI API Key", type="password")
     anthropic_key = st.text_input("Anthropic API Key", type="password")
+    gemini_key = st.text_input("Google Gemini API Key", type="password")
 
     st.divider()
     st.header("Settings")
@@ -34,42 +35,32 @@ with st.sidebar:
 
 # Model configs
 MODELS = {
-    "Grok": {
-        "provider": "xai",
-        "model": "grok-4.3",          # cheap & strong; change to grok-4.7 if you want
-        "color": "#1DA1F2"
-    },
     "GPT": {
         "provider": "openai",
-        "model": "gpt-4o",            # or gpt-4.1
+        "model": "gpt-4o",
         "color": "#10A37F"
     },
     "Claude": {
         "provider": "anthropic",
-        "model": "claude-sonnet-4-6", # adjust to whatever you have access to
+        "model": "claude-sonnet-4-6",
         "color": "#D97706"
+    },
+    "Gemini": {
+        "provider": "gemini",
+        "model": "gemini-2.0-flash",
+        "color": "#4285F4"
     }
 }
 
 def call_model(name: str, messages: list, keys: dict) -> str:
     cfg = MODELS[name]
     system = (
-        f"You are {name}. You are talking with the other two AIs (Grok, GPT, and Claude). "
+        f"You are {name}. You are talking with the other two AIs (GPT, Claude, and Gemini). "
         "Respond naturally, stay in character, keep replies concise (2–5 sentences), "
         "and engage with what the previous speaker said."
     )
 
-    if cfg["provider"] == "xai":
-        client = OpenAI(api_key=keys["xai"], base_url="https://api.x.ai/v1")
-        resp = client.chat.completions.create(
-            model=cfg["model"],
-            messages=[{"role": "system", "content": system}] + messages,
-            temperature=temperature,
-            max_tokens=400
-        )
-        return resp.choices[0].message.content.strip()
-
-    elif cfg["provider"] == "openai":
+    if cfg["provider"] == "openai":
         client = OpenAI(api_key=keys["openai"])
         resp = client.chat.completions.create(
             model=cfg["model"],
@@ -81,7 +72,6 @@ def call_model(name: str, messages: list, keys: dict) -> str:
 
     elif cfg["provider"] == "anthropic":
         client = anthropic.Anthropic(api_key=keys["anthropic"])
-        # Anthropic wants system separate
         resp = client.messages.create(
             model=cfg["model"],
             max_tokens=400,
@@ -91,16 +81,35 @@ def call_model(name: str, messages: list, keys: dict) -> str:
         )
         return resp.content[0].text.strip()
 
+    elif cfg["provider"] == "gemini":
+        genai.configure(api_key=keys["gemini"])
+        model = genai.GenerativeModel(
+            model_name=cfg["model"],
+            system_instruction=system
+        )
+        # Convert history to Gemini format
+        gemini_history = []
+        for msg in messages:
+            role = "user" if msg["role"] == "user" else "model"
+            gemini_history.append({"role": role, "parts": [msg["content"]]})
+        
+        chat = model.start_chat(history=gemini_history[:-1] if gemini_history else [])
+        response = chat.send_message(gemini_history[-1]["parts"][0] if gemini_history else topic)
+        return response.text.strip()
+
 # Main conversation logic
 if start_btn:
-    if not (xai_key and openai_key and anthropic_key):
+    if not (openai_key and anthropic_key and gemini_key):
         st.error("Please enter all three API keys in the sidebar.")
         st.stop()
 
-    keys = {"xai": xai_key, "openai": openai_key, "anthropic": anthropic_key}
-    order = ["Grok", "GPT", "Claude"]  # speaking order
+    keys = {
+        "openai": openai_key,
+        "anthropic": anthropic_key,
+        "gemini": gemini_key
+    }
+    order = ["GPT", "Claude", "Gemini"]
 
-    # Shared history in OpenAI-style format
     history = [{"role": "user", "content": topic}]
 
     st.markdown("### Conversation")
@@ -117,12 +126,10 @@ if start_btn:
                         st.stop()
 
                 st.markdown(reply)
-                # Add to shared history so the others see it
                 history.append({"role": "assistant", "content": f"{speaker}: {reply}"})
-                # Also keep a clean user-style message for the next model
                 history.append({"role": "user", "content": f"{speaker} just said: {reply}"})
 
-            time.sleep(0.4)  # small pause so it feels conversational
+            time.sleep(0.3)
 
     st.success("Roundtable finished!")
     st.balloons()
