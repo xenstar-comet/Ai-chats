@@ -4,7 +4,7 @@ import os
 import random
 import time
 from datetime import datetime
-from groq import Groq
+from Groq import Groq
 
 st.set_page_config(page_title="AI House 🏠", page_icon="🏠", layout="wide")
 
