@@ -29,19 +29,19 @@ with st.sidebar:
 
     start_btn = st.button("Start Conversation", type="primary", use_container_width=True)
 
-# Three free models on OpenRouter
+# Currently free models on OpenRouter (Dec 2026)
 MODELS = {
-    "Llama": {
-        "model": "meta-llama/llama-3.3-70b-instruct:free",
+    "Nemotron": {
+        "model": "nvidia/nemotron-3.5-lightning:free",
+        "color": "#76B900"
+    },
+    "GLM": {
+        "model": "z-ai/glm-5.3:free",
         "color": "#6366F1"
     },
-    "Qwen": {
-        "model": "qwen/qwen-2.5-72b-instruct:free",
-        "color": "#10B981"
-    },
-    "DeepSeek": {
-        "model": "deepseek/deepseek-chat-v3-0324:free",
-        "color": "#F59E0B"
+    "Gemma": {
+        "model": "google/gemma-4-31b-it:free",
+        "color": "#EA4335"
     }
 }
 
@@ -74,7 +74,7 @@ if start_btn:
         st.error("Please enter your OpenRouter API key.")
         st.stop()
 
-    order = ["Llama", "Qwen", "DeepSeek"]
+    order = ["Nemotron", "GLM", "Gemma"]
     history = [{"role": "user", "content": topic}]
 
     st.markdown("### Conversation")
@@ -91,11 +91,10 @@ if start_btn:
                         st.stop()
 
                 st.markdown(reply)
-                # Add to history so next models can see it
                 history.append({"role": "assistant", "content": f"{speaker}: {reply}"})
                 history.append({"role": "user", "content": f"Continue the conversation. {speaker} just said: {reply}"})
 
-            time.sleep(0.4)
+            time.sleep(0.5)
 
     st.success("Roundtable finished!")
     st.balloons()
