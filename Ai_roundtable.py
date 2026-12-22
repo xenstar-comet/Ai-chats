@@ -1,7 +1,5 @@
 import streamlit as st
 from openai import OpenAI
-import anthropic
-import google.generativeai as genai
 import time
 
 st.set_page_config(
@@ -11,105 +9,72 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-st.title("🗣️ GPT × Claude × Gemini Roundtable")
-st.caption("Watch three AIs talk to each other")
+st.title("🗣️ AI Roundtable (OpenRouter)")
+st.caption("Three free AIs talking to each other")
 
-# Sidebar – API keys & settings
+# Sidebar
 with st.sidebar:
-    st.header("API Keys")
-    openai_key = st.text_input("OpenAI API Key", type="password")
-    anthropic_key = st.text_input("Anthropic API Key", type="password")
-    gemini_key = st.text_input("Google Gemini API Key", type="password")
+    st.header("OpenRouter API Key")
+    openrouter_key = st.text_input("OpenRouter API Key", type="password")
 
     st.divider()
     st.header("Settings")
     topic = st.text_area(
-        "Starting topic / prompt",
+        "Starting topic",
         value="What is the most important problem humanity should solve in the next 10 years, and why?",
         height=100
     )
-    max_turns = st.slider("Number of turns (each model speaks once per turn)", 1, 8, 3)
+    max_turns = st.slider("Number of turns", 1, 6, 3)
     temperature = st.slider("Temperature", 0.0, 1.2, 0.7, 0.1)
 
     start_btn = st.button("Start Conversation", type="primary", use_container_width=True)
 
-# Model configs
+# Three free models on OpenRouter
 MODELS = {
-    "GPT": {
-        "provider": "openai",
-        "model": "gpt-4o",
-        "color": "#10A37F"
+    "Llama": {
+        "model": "meta-llama/llama-3.3-70b-instruct:free",
+        "color": "#6366F1"
     },
-    "Claude": {
-        "provider": "anthropic",
-        "model": "claude-sonnet-4-6",
-        "color": "#D97706"
+    "Qwen": {
+        "model": "qwen/qwen-2.5-72b-instruct:free",
+        "color": "#10B981"
     },
-    "Gemini": {
-        "provider": "gemini",
-        "model": "gemini-2.0-flash",
-        "color": "#4285F4"
+    "DeepSeek": {
+        "model": "deepseek/deepseek-chat-v3-0324:free",
+        "color": "#F59E0B"
     }
 }
 
-def call_model(name: str, messages: list, keys: dict) -> str:
-    cfg = MODELS[name]
-    system = (
-        f"You are {name}. You are talking with the other two AIs (GPT, Claude, and Gemini). "
-        "Respond naturally, stay in character, keep replies concise (2–5 sentences), "
-        "and engage with what the previous speaker said."
+def call_model(name: str, messages: list, api_key: str) -> str:
+    client = OpenAI(
+        base_url="https://openrouter.ai/api/v1",
+        api_key=api_key,
     )
 
-    if cfg["provider"] == "openai":
-        client = OpenAI(api_key=keys["openai"])
-        resp = client.chat.completions.create(
-            model=cfg["model"],
-            messages=[{"role": "system", "content": system}] + messages,
-            temperature=temperature,
-            max_tokens=400
+    system_msg = {
+        "role": "system",
+        "content": (
+            f"You are {name}. You are talking with two other AIs. "
+            "Respond naturally, stay in character, keep replies short (2–4 sentences), "
+            "and react to what the previous speaker said."
         )
-        return resp.choices[0].message.content.strip()
+    }
 
-    elif cfg["provider"] == "anthropic":
-        client = anthropic.Anthropic(api_key=keys["anthropic"])
-        resp = client.messages.create(
-            model=cfg["model"],
-            max_tokens=400,
-            temperature=temperature,
-            system=system,
-            messages=messages
-        )
-        return resp.content[0].text.strip()
+    response = client.chat.completions.create(
+        model=MODELS[name]["model"],
+        messages=[system_msg] + messages,
+        temperature=temperature,
+        max_tokens=400,
+    )
+    return response.choices[0].message.content.strip()
 
-    elif cfg["provider"] == "gemini":
-        genai.configure(api_key=keys["gemini"])
-        model = genai.GenerativeModel(
-            model_name=cfg["model"],
-            system_instruction=system
-        )
-        # Convert history to Gemini format
-        gemini_history = []
-        for msg in messages:
-            role = "user" if msg["role"] == "user" else "model"
-            gemini_history.append({"role": role, "parts": [msg["content"]]})
-        
-        chat = model.start_chat(history=gemini_history[:-1] if gemini_history else [])
-        response = chat.send_message(gemini_history[-1]["parts"][0] if gemini_history else topic)
-        return response.text.strip()
-
-# Main conversation logic
+# Main logic
 if start_btn:
-    if not (openai_key and anthropic_key and gemini_key):
-        st.error("Please enter all three API keys in the sidebar.")
+    if not openrouter_key:
+        st.error("Please enter your OpenRouter API key.")
         st.stop()
 
-    keys = {
-        "openai": openai_key,
-        "anthropic": anthropic_key,
-        "gemini": gemini_key
-    }
-    order = ["GPT", "Claude", "Gemini"]
-
+    order = ["Llama", "Qwen", "DeepSeek"]
     history = [{"role": "user", "content": topic}]
 
     st.markdown("### Conversation")
@@ -120,16 +85,17 @@ if start_btn:
             with st.chat_message(speaker, avatar="🤖"):
                 with st.spinner(f"{speaker} is thinking..."):
                     try:
-                        reply = call_model(speaker, history, keys)
+                        reply = call_model(speaker, history, openrouter_key)
                     except Exception as e:
                         st.error(f"{speaker} error: {e}")
                         st.stop()
 
                 st.markdown(reply)
+                # Add to history so next models can see it
                 history.append({"role": "assistant", "content": f"{speaker}: {reply}"})
-                history.append({"role": "user", "content": f"{speaker} just said: {reply}"})
+                history.append({"role": "user", "content": f"Continue the conversation. {speaker} just said: {reply}"})
 
-            time.sleep(0.3)
+            time.sleep(0.4)
 
     st.success("Roundtable finished!")
     st.balloons()
