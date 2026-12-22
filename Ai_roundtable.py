@@ -10,7 +10,7 @@ st.set_page_config(
 )
 
 st.title("🗣️ AI Roundtable (OpenRouter Free)")
-st.caption("Three free AIs talking to each other using OpenRouter's free router")
+st.caption("Claude, Gemini & GPT talking to each other")
 
 with st.sidebar:
     st.header("OpenRouter API Key")
@@ -28,9 +28,7 @@ with st.sidebar:
 
     start_btn = st.button("Start Conversation", type="primary", use_container_width=True)
 
-# We use the same free router for all three "speakers"
-# They will get different free models automatically
-SPEAKERS = ["Alpha", "Beta", "Gamma"]
+SPEAKERS = ["Claude", "Gemini", "GPT"]
 
 def call_model(name: str, messages: list, api_key: str) -> str:
     client = OpenAI(
@@ -41,15 +39,15 @@ def call_model(name: str, messages: list, api_key: str) -> str:
     system_msg = {
         "role": "system",
         "content": (
-            f"You are {name}, one of three AIs having a conversation. "
-            "Respond naturally, stay in character, keep your reply short (2–4 sentences), "
+            f"You are {name}. You are talking with the other two AIs (Claude, Gemini, and GPT). "
+            "Respond naturally in the style of {name}, keep your reply short (2–4 sentences), "
             "and react to what the previous speaker said."
         )
     }
 
     try:
         response = client.chat.completions.create(
-            model="openrouter/free",          # ← Free Models Router
+            model="openrouter/free",
             messages=[system_msg] + messages,
             temperature=temperature,
             max_tokens=350,
@@ -63,7 +61,6 @@ def call_model(name: str, messages: list, api_key: str) -> str:
     except Exception as e:
         return f"(Error: {str(e)})"
 
-# Main logic
 if start_btn:
     if not openrouter_key:
         st.error("Please enter your OpenRouter API key.")
@@ -84,9 +81,9 @@ if start_btn:
 
                 if not reply.startswith("(Error") and not reply.startswith("(Empty"):
                     history.append({"role": "assistant", "content": f"{speaker}: {reply}"})
-                    history.append({"role": "user", "content": f"Continue. {speaker} just said: {reply}"})
+                    history.append({"role": "user", "content": f"Continue the conversation. {speaker} just said: {reply}"})
 
-            time.sleep(1.2)   # slower to respect rate limits
+            time.sleep(1.2)
 
     st.success("Roundtable finished!")
     st.balloons()
