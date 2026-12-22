@@ -1,13 +1,3 @@
-AI HOUSE : The Roommates Update 
-
-Install
-
-pip install --upgrade streamlit groq streamlit-autorefresh
-
-Run
-
-streamlit run app.py
-
 app.py
 
 import streamlit as st
